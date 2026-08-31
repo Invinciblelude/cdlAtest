@@ -1,15 +1,15 @@
 /**
- * Paste your live tip links. PayPal.Me is the fastest:
- *   paypal: "https://paypal.me/YourName"
- * Amount buttons append /5 /9 /19 on PayPal.Me automatically.
- * These are tips, not tax-deductible charitable donations.
+ * Cash App and crypto only (no PayPal).
+ * cashapp: "https://cash.app/$YourTag"  or  "$YourTag"
+ * cryptoUrl: Strike / BTCPay / a payment page
+ * cryptoAddress: BTC (or other) address to copy
  */
 window.SUPPORT_CONFIG = {
   product: "this California CDL practice lab",
-  paypal: "",
-  venmo: "",
   cashapp: "",
-  kofi: ""
+  cryptoUrl: "",
+  cryptoAddress: "",
+  cryptoLabel: "BTC"
 };
 
 (function () {
@@ -19,39 +19,34 @@ window.SUPPORT_CONFIG = {
     { usd: 19, label: "$19", why: "Both banks" }
   ];
 
-  function firstBase() {
-    const c = window.SUPPORT_CONFIG || {};
-    return c.paypal || c.venmo || c.cashapp || c.kofi || "";
+  function cashappBase() {
+    let s = String((window.SUPPORT_CONFIG && window.SUPPORT_CONFIG.cashapp) || "").trim();
+    if (!s) return "";
+    if (s.indexOf("http") !== 0) {
+      if (s.charAt(0) !== "$") s = "$" + s;
+      s = "https://cash.app/" + s;
+    }
+    return s.replace(/\/$/, "");
   }
 
   function hrefFor(amount) {
-    const c = window.SUPPORT_CONFIG || {};
-    if (c.paypal) {
-      return c.paypal.replace(/\/$/, "") + "/" + amount;
-    }
-    if (c.kofi) return c.kofi;
-    if (c.venmo) return c.venmo;
-    if (c.cashapp) return c.cashapp;
-    return "";
+    const base = cashappBase();
+    if (!base) return "";
+    return base + "/" + amount;
   }
 
-  function extraLinks() {
+  function hasPay() {
     const c = window.SUPPORT_CONFIG || {};
-    const labels = [];
-    if (c.paypal) labels.push({ href: c.paypal, name: "PayPal" });
-    if (c.venmo) labels.push({ href: c.venmo, name: "Venmo" });
-    if (c.cashapp) labels.push({ href: c.cashapp, name: "Cash App" });
-    if (c.kofi) labels.push({ href: c.kofi, name: "Ko-fi" });
-    return labels;
+    return Boolean(cashappBase() || c.cryptoUrl || c.cryptoAddress);
   }
 
   function render(el, variant) {
     if (!el) return;
-    const product = (window.SUPPORT_CONFIG && window.SUPPORT_CONFIG.product) || "this practice lab";
-    const live = Boolean(firstBase());
-    const extras = extraLinks();
+    const c = window.SUPPORT_CONFIG || {};
+    const product = c.product || "this practice lab";
+    const live = hasPay();
     const amountHtml = amounts
-      .map((row) => {
+      .map(function (row) {
         const href = hrefFor(row.usd);
         if (href) {
           return (
@@ -64,20 +59,42 @@ window.SUPPORT_CONFIG = {
             "</span></a>"
           );
         }
-        return "<span class='tip-btn disabled' title='Add a PayPal.Me, Venmo, Cash App, or Ko-fi link in js/support.js'>" + row.label + " <span>" + row.why + "</span></span>";
+        return (
+          "<span class='tip-btn disabled' title='Add your Cash App $cashtag in js/support.js'>" +
+          row.label +
+          " <span>" +
+          row.why +
+          "</span></span>"
+        );
       })
       .join("");
-    const other = extras.length
-      ? "<p class='tip-other'>Or tip via " +
-        extras
-          .map((x) => "<a href='" + x.href + "' target='_blank' rel='noopener'>" + x.name + "</a>")
-          .join(" · ") +
-        ".</p>"
-      : "<p class='tip-other'>Tip buttons turn on when a PayPal, Venmo, Cash App, or Ko-fi link is connected. The tests stay free either way.</p>";
+
+    const bits = [];
+    if (c.cryptoUrl) {
+      bits.push(
+        "<a href='" +
+          c.cryptoUrl +
+          "' target='_blank' rel='noopener'>Send crypto</a>"
+      );
+    }
+    if (c.cryptoAddress) {
+      bits.push(
+        "<button type='button' class='tip-copy' data-copy='" +
+          String(c.cryptoAddress).replace(/'/g, "") +
+          "'>Copy " +
+          (c.cryptoLabel || "crypto") +
+          " address</button>"
+      );
+    }
+    const other = bits.length
+      ? "<p class='tip-other'>Crypto: " + bits.join(" · ") + ". Cash App can also receive bitcoin to the same $cashtag.</p>"
+      : "<p class='tip-other'>Tip with Cash App ($5 / $9 / $19) or crypto. Not PayPal. The tests stay free.</p>";
+
     const lead =
       variant === "result"
         ? "If this mock helped, chip in so the next driver can study for free."
-        : "The quizzes stay free. A tip keeps the servers and new questions coming.";
+        : "The quizzes stay free. A tip keeps the lab online.";
+
     el.innerHTML =
       "<p class='eyebrow'>Support</p>" +
       "<strong>Leave a tip for " +
@@ -85,12 +102,22 @@ window.SUPPORT_CONFIG = {
       "</strong>" +
       "<p>" +
       lead +
-      " This is a thank-you, not a tax-deductible donation, and not payment for a DMV test.</p>" +
+      " Cash App or crypto. This is a thank-you, not a tax-deductible donation, and not payment for a CDL.</p>" +
       "<div class='support-amounts'>" +
       amountHtml +
       "</div>" +
       other +
-      (live ? "" : "<p class='tip-other'>Until a tip link is connected, use the practice tests as-is — they are not gated.</p>");
+      (live ? "" : "<p class='tip-other'>Until a Cash App $cashtag or crypto address is in js/support.js, use the tests as-is.</p>");
+
+    el.querySelectorAll(".tip-copy").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const addr = btn.getAttribute("data-copy") || "";
+        if (!addr || !navigator.clipboard) return;
+        navigator.clipboard.writeText(addr).then(function () {
+          btn.textContent = "Copied";
+        });
+      });
+    });
   }
 
   window.renderSupport = render;
